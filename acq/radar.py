@@ -239,7 +239,7 @@ class RadarWorker(BaseWorker):
         resp = b""
         while time.monotonic() < deadline:
             resp += cli.read(cli.in_waiting or 1)
-            if b"Done" in resp or b"rror" in resp:
+            if b"Done" in resp or b"rror" in resp or b"xception" in resp:
                 break
         text = resp.decode("ascii", errors="replace").strip()
         log.write(f"> {line}\n{text}\n")
@@ -263,7 +263,7 @@ class RadarWorker(BaseWorker):
             data.reset_input_buffer()
             for line in cfg:
                 resp = self._send_cmd(cli, line, log)
-                if "rror" in resp:
+                if "rror" in resp or "xception" in resp:  # « Exception » : la carte refuse sensorStart
                     raise RuntimeError(f"le radar a refusé « {line} » : {resp} (voir radar_cli.log)")
             self._open_outputs()
             self.status = "acquisition"

@@ -9,7 +9,7 @@ Exemples :
 
   # session réelle
   python collector.py --subject-id P01 --consent-ok --protocol protocole_exemple.json ^
-      --radar-cli COM4 --radar-data COM5 --radar-cfg config/xwr68xx_aop.cfg ^
+      --radar-cli COM3 --radar-data COM4 --radar-cfg config/profile_sans_range_profile.cfg ^
       --ble-name Bracelet54 --ble-uuid <uuid-de-la-caracteristique> --cam-index 0
 
 Commandes clavier pendant la session : h puis Entrée.
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import re
 import sys
@@ -50,18 +51,28 @@ class Session:
         self.args = args
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", args.subject_id):
             raise SystemExit("--subject-id : identifiant pseudonymisé (lettres, chiffres, _ ou -), pas de nom réel")
+        # Le protocole est lu avant de créer le dossier : un protocole invalide ne laisse rien derrière lui.
+        try:
+            self.protocol = load_protocol(args.protocol) if args.protocol else None
+        except (OSError, ValueError) as exc:  # JSON illisible, fichier absent, étape invalide
+            raise SystemExit(f"--protocol : {exc}")
         tag = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         self.session_id = f"session_{tag}_{args.subject_id}"
         self.dir = Path(args.out_dir) / self.session_id
-        self.dir.mkdir(parents=True, exist_ok=False)
+        try:
+            self.dir.mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            raise SystemExit(f"La session {self.session_id} existe déjà (même participant, même seconde) : "
+                             "attendez une seconde et relancez.")
 
         self.clock = SessionClock()
         self.stop_event = threading.Event()
         self.markers = MarkerLog(self.dir / "markers.csv", self.clock)
-        self.protocol = load_protocol(args.protocol) if args.protocol else None
         self.runner: ProtocolRunner | None = None
         self.workers: list[BaseWorker] = self._make_workers()
         self._reported_errors: set[str] = set()
+        self._silent: set[str] = set()
+        self._since: dict[str, float] = {}
         self.t_end_s: float | None = None
 
     # ------------------------------------------------------------------
@@ -148,6 +159,7 @@ class Session:
                         self.markers.add("session", "note", f"{w.stream}_erreur", note=w.error or "")
                         print(f"\n!!! {w.stream} en erreur : {w.error}\n!!! La session continue sans ce capteur. "
                               "Arrêtez (q) si ce capteur est indispensable.")
+                self._check_silence()
                 if a.duration and self.clock.now_s() >= a.duration:
                     print("\nDurée atteinte.")
                     break
@@ -158,6 +170,24 @@ class Session:
             print("\nCtrl+C reçu.")
         finally:
             self.stop()
+
+    def _check_silence(self) -> None:
+        """Alerte une fois quand un capteur en marche n'envoie plus rien (ports radar inversés, bracelet muet...)."""
+        now = self.clock.now_s()
+        for w in self.workers:
+            if w.status not in ("acquisition", "simulation") or not w.is_alive():
+                self._since.pop(w.stream, None)  # configuration, recherche, reconnexion... : pas d'alerte
+                continue
+            ref = max(w.last_t_s or 0.0, self._since.setdefault(w.stream, now))  # silence compté dès l'acquisition
+            silent = now - ref > self.args.silence_s
+            if silent and w.stream not in self._silent:
+                self._silent.add(w.stream)
+                self.markers.add("session", "note", f"{w.stream}_silence",
+                                 note=f"aucune donnée depuis {self.args.silence_s:g} s")
+                print(f"\n!!! {w.stream} : aucune donnée depuis {self.args.silence_s:g} s "
+                      "(câble, ports radar inversés, appareil éteint ?)")
+            elif not silent:
+                self._silent.discard(w.stream)
 
     def stop(self) -> None:
         print("=== Arrêt : fermeture des fichiers... ===")
@@ -186,6 +216,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--simulate", default="", help="capteurs simulés : camera,radar,bracelet ou all")
     p.add_argument("--disable", default="", help="capteurs désactivés : camera,radar,bracelet")
     p.add_argument("--status-every", type=float, default=10.0, help="affichage de l'état toutes les N s")
+    p.add_argument("--silence-s", type=float, default=5.0, help="alerte si un capteur n'envoie rien depuis N secondes")
     p.add_argument("--list-ports", action="store_true", help="liste les ports série et sonde le port de commandes")
     g = p.add_argument_group("caméra")
     g.add_argument("--cam-index", type=int, default=0)
@@ -193,8 +224,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     g.add_argument("--cam-width", type=int)
     g.add_argument("--cam-height", type=int)
     g = p.add_argument_group("radar")
-    g.add_argument("--radar-cli", help="port de commandes (115 200 bauds), ex. COM4")
-    g.add_argument("--radar-data", help="port de données (921 600 bauds), ex. COM5")
+    g.add_argument("--radar-cli", help="port de commandes (115 200 bauds), ex. COM3")
+    g.add_argument("--radar-data", help="port de données (921 600 bauds), ex. COM4")
     g.add_argument("--radar-cfg", help="fichier .cfg de TI envoyé au démarrage")
     g = p.add_argument_group("bracelet")
     g.add_argument("--ble-name", help="nom BLE du bracelet")
@@ -222,11 +253,12 @@ def list_ports() -> None:
         print("Aucun port série détecté.")
         return
     for dev, desc in ports:
+        opened = True
         try:
             reply = probe_cli_port(dev)
         except Exception as exc:  # noqa: BLE001
-            reply = f"(non ouvert : {exc})"
-        texty = bool(reply) and sum(c.isprintable() or c in "\r\n" for c in reply) / len(reply) > 0.9
+            reply, opened = f"(non ouvert : {exc})", False
+        texty = opened and bool(reply) and sum(c.isprintable() or c in "\r\n" for c in reply) / len(reply) > 0.9
         verdict = "-> répond en texte : port de COMMANDES probable" if texty else ""
         print(f"{dev:12} {desc}\n             réponse à « version » : {reply[:120]!r} {verdict}")
 
@@ -241,3 +273,7 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+    # Tous les fichiers sont fermés. Le fil clavier peut encore attendre dans input() : sans cette sortie
+    # directe, Python affiche « Fatal Python error » à la fermeture après un arrêt par --duration.
+    sys.stdout.flush()
+    os._exit(0)

@@ -1,4 +1,6 @@
-# Collect_App v2 – acquisition caméra + radar + bracelet
+# Collect_App – acquisition caméra + radar + bracelet
+
+> Nouveau ici ? Commencez par le [guide d'utilisation](GUIDE_UTILISATION.md).
 
 Version retravaillée du premier prototype (`collector.py` + `align_30hz.py`).
 Elle garde ses bonnes idées (Python, un fil par capteur, une horloge commune,
@@ -48,11 +50,12 @@ python collector.py --list-ports
 
 ```
 python collector.py --subject-id P01 --consent-ok --protocol protocole_exemple.json ^
-    --radar-cli COM4 --radar-data COM5 --radar-cfg config\xwr68xx_aop.cfg ^
+    --radar-cli COM3 --radar-data COM4 --radar-cfg config\profile_sans_range_profile.cfg ^
     --ble-name Bracelet54 --ble-uuid <uuid> --cam-index 0
 ```
 
 Options utiles : `--disable radar` (sans radar), `--duration 300` (arrêt automatique),
+`--silence-s 5` (alerte si un capteur n'envoie plus rien depuis N secondes),
 `--ble-format legacy7f` (ancien format du bracelet).
 
 **Pendant la session**, taper une commande puis Entrée :
@@ -121,7 +124,7 @@ la dérive demande des sessions de plusieurs minutes.
 ## Ce qui n'est pas encore vérifié sur le matériel
 
 - **Bracelet** : le chemin Bluetooth réel n'a été testé qu'en simulation. Sous Windows, bleak exige un fil en mode MTA : il tourne ici dans son propre fil, à vérifier une fois l'interface PySide6 ajoutée.
-- **Radar** : le décodage suit le document TI de la démo « out-of-box » (en-tête de 40 octets, TLV 1 pour les points, TLV 7 pour SNR et bruit). Il est testé sur de faux ports série, pas sur la carte. Le flux brut est conservé pour pouvoir redécoder.
+- **Radar** : le décodage suit le document TI de la démo « out-of-box » (en-tête de 40 octets, TLV 1 pour les points, TLV 7 pour SNR et bruit). Il est testé sur de faux ports série et sur la carte IWR6843 AOP : une session de 2 minutes donne 29,75 trames/s, sans trame perdue ni illisible. Non vérifié : la précision des positions et vitesses (à comparer au Demo Visualizer). Le flux brut est conservé pour pouvoir redécoder.
 - **Caméra** : l'horodatage est pris à la réception de l'image ; la latence de la caméra reste à mesurer avec le geste de synchronisation.
 
 ## Tests
@@ -130,6 +133,7 @@ la dérive demande des sessions de plusieurs minutes.
 python -m pytest -q
 ```
 
-14 tests : décodage radar et bracelet, comptage des pertes, radar complet sur faux
+30 tests (+1 ignoré sous Windows) : décodage radar et bracelet, comptage des pertes, radar complet sur faux
 ports série (Linux et macOS), marqueurs et annulations, priorité des étiquettes,
-grille de fusion, recalage de l'horloge du bracelet.
+grille de fusion, recalage de l'horloge du bracelet, commandes clavier, protocole, radar sur faux port série,
+caméra simulée, annotations, session simulée de bout en bout avec export.
