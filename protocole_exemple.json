@@ -1,0 +1,22 @@
+{
+  "name": "Protocole d'exemple - marche, course, événements",
+  "version": 1,
+  "label_schema": {
+    "movement": ["inactif", "debout", "marcher", "courir", "transition", "sync"],
+    "event": ["aucun", "desequilibre", "chute_simulee"],
+    "identity": "subject_id (pseudonyme)"
+  },
+  "steps": [
+    {"label": "sync", "kind": "sync", "duration_s": 8,
+     "instruction": "Face à la caméra et au radar : trois tapes franches du poignet sur la cuisse. L'opérateur tape s puis Entrée à la première tape."},
+    {"label": "debout", "duration_s": 20, "instruction": "Restez debout immobile, bras le long du corps."},
+    {"label": "transition", "kind": "pause", "duration_s": 5, "instruction": "Préparez-vous à marcher."},
+    {"label": "marcher", "duration_s": 60, "instruction": "Marchez à allure normale, aller-retour devant les capteurs."},
+    {"label": "transition", "kind": "pause", "duration_s": 5, "instruction": "Préparez-vous à courir sur place."},
+    {"label": "courir", "duration_s": 30, "instruction": "Courez sur place, face aux capteurs."},
+    {"label": "transition", "kind": "pause", "duration_s": null,
+     "instruction": "Pause libre. L'opérateur tape n puis Entrée quand le participant est prêt."},
+    {"label": "sync", "kind": "sync", "duration_s": 8,
+     "instruction": "Même geste de synchronisation qu'au début. L'opérateur tape s à la première tape."}
+  ]
+}

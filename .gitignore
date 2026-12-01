@@ -1,0 +1,8 @@
+# Données d'acquisition (personnelles, lourdes) : ne jamais publier
+dataset_projet/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
