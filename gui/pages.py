@@ -6,10 +6,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt, Signal
-from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout,
-                               QInputDialog, QLineEdit, QMenu, QMessageBox, QPushButton, QScrollArea,
+from PySide6.QtCore import QSettings, Qt, QTimer, Signal
+from PySide6.QtGui import QImage, QKeySequence, QPixmap, QShortcut
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout,
+                               QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QScrollArea,
                                QSpinBox, QVBoxLayout, QWidget)
 
 from . import theme
@@ -39,6 +39,55 @@ def _button(text: str, name: str | None = None, tip: str = "") -> QPushButton:
 # ============================================================================
 # 1. Préparation
 # ============================================================================
+class CameraPreview(QDialog):
+    """Image en direct d'une caméra, pour vérifier que l'index choisi est le bon."""
+
+    def __init__(self, index: int, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(f"Aperçu de la caméra {index}")
+        self._index, self._cap = index, None
+        self.view = QLabel("Ouverture de la caméra…")
+        self.view.setAlignment(Qt.AlignCenter)
+        self.view.setMinimumSize(640, 360)
+        lay = QVBoxLayout(self)
+        lay.addWidget(self.view)
+        close = _button("Fermer")
+        close.clicked.connect(self.accept)
+        lay.addWidget(close, 0, Qt.AlignRight)
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._tick)
+        QTimer.singleShot(50, self._open)  # laisse la fenêtre s'afficher avant l'ouverture, parfois lente
+
+    def _open(self) -> None:
+        try:
+            import cv2
+            self._cv2 = cv2
+            self._cap = cv2.VideoCapture(self._index)  # même appel que l'acquisition
+        except ImportError:
+            self.view.setText("OpenCV n'est pas installé.")
+            return
+        if self._cap.isOpened():
+            self._timer.start(33)
+        else:
+            self.view.setText(f"Impossible d'ouvrir la caméra {self._index}.\n"
+                              "Essayez un autre index, ou fermez le programme qui l'utilise.")
+
+    def _tick(self) -> None:
+        ok, frame = self._cap.read()
+        if not ok:
+            return
+        rgb = self._cv2.cvtColor(frame, self._cv2.COLOR_BGR2RGB)
+        h, w = rgb.shape[:2]
+        img = QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888)
+        self.view.setPixmap(QPixmap.fromImage(img).scaled(640, 480, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+    def done(self, r: int) -> None:
+        self._timer.stop()
+        if self._cap is not None:
+            self._cap.release()
+        super().done(r)
+
+
 class FieldInput(QWidget):
     """Un champ du formulaire, construit à partir d'un FieldSpec."""
 
@@ -84,6 +133,10 @@ class FieldInput(QWidget):
             browse = _button("Parcourir…")
             browse.clicked.connect(self._browse)
             lay.addWidget(browse)
+        if spec.key == "cam_index":
+            preview = _button("Aperçu", None, "Voir l'image de cette caméra")
+            preview.clicked.connect(lambda: CameraPreview(self.w.value(), self).exec())
+            lay.addWidget(preview)
         if spec.help:
             self.setToolTip(spec.help)
 
@@ -281,8 +334,9 @@ class SetupPage(QWidget):
     def _load_protocol(self) -> None:
         while self.steps_box.count():
             item = self.steps_box.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            if (wd := item.widget()):
+                wd.setParent(None)  # disparaît tout de suite, sinon il reste affiché sous le nouveau
+                wd.deleteLater()
         self.protocol = None
         self.proto_err.setText("")
         path = self.proto_path.text().strip()
@@ -556,16 +610,18 @@ class SummaryPage(QWidget):
         self.subtitle.setText(f"{s.session_id} · {clock_text(s.duration_s)} · {s.markers} marqueurs\n{s.session_dir}")
         while self.cards_row.count():
             item = self.cards_row.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            if (wd := item.widget()):
+                wd.setParent(None)  # disparaît tout de suite, sinon il reste affiché sous le nouveau
+                wd.deleteLater()
         for i, d in enumerate(s.devices):
             card = DeviceCard(d.id, d.label, i)
             card.update_status(d)
             self.cards_row.addWidget(card)
         while self.notes_box.count():
             item = self.notes_box.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            if (wd := item.widget()):
+                wd.setParent(None)  # disparaît tout de suite, sinon il reste affiché sous le nouveau
+                wd.deleteLater()
         for w in s.warnings or ["Aucun problème signalé."]:
             self.notes_box.addWidget(label(("•  " + w) if s.warnings else w, "Muted", wrap=True))
         self.export_result.setText("Pas encore exporté.")

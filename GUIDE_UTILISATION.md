@@ -43,6 +43,8 @@ qui servent ensuite à **étiqueter** les données pour entraîner un modèle.
 Branchement du matériel -> Session (interface ou collector.py) -> Export -> Données étiquetées
 ```
 
+![Architecture de Collect_App](docs/img/architecture.png)
+
 ## 2. Ce qui fonctionne et ses limites
 
 **Fonctionne et est testé :**
@@ -53,16 +55,30 @@ Branchement du matériel -> Session (interface ou collector.py) -> Export -> Don
 - export étiqueté par capteur, sortie pour Nordic, sortie pour Label Studio, grille de fusion à 30 Hz ;
 - 35 tests automatiques.
 
+> **Important : l'application n'a jamais été testée avec une vraie caméra ni avec le vrai
+> bracelet.** Seul le radar a été essayé sur le matériel réel. La caméra et le bracelet
+> n'ont été utilisés qu'en simulation (données inventées) : leur comportement réel
+> (connexion Bluetooth, latence de la caméra, pertes de paquets) est inconnu.
+
 **Pas encore validé ou absent :**
 - le Bluetooth du bracelet n'a été testé qu'en simulation ; le firmware du bracelet doit encore envoyer le format v1 ;
 - la caméra réelle et sa latence ne sont pas mesurées ;
+- l'étiquetage se fait à partir des marqueurs posés pendant la session ; il n'existe pas encore d'outil intégré pour relire et corriger les étiquettes (voir les pistes d'évolution du README) ;
+- la synchronisation entre capteurs n'est pas automatique : le geste de synchronisation est enregistré mais pas encore exploité pour recaler ;
 - l'interface graphique n'a été vérifiée qu'en simulation et avec des capteurs absents ;
 - les courbes du bracelet affichent des valeurs brutes (pas encore en g ni en °/s) ;
 - le format d'export Nordic est à confirmer avec Nordic Edge AI Lab.
 
 ## 3. Installation (une seule fois)
 
-Prérequis : Windows, **Python 3.11 à 3.13** (3.12 recommandé), matériel branché en USB.
+Prérequis : **Python 3.11 à 3.13** (3.12 recommandé) et le matériel branché en USB.
+L'application a été développée et testée sous **Windows** uniquement ; macOS et Linux
+n'ont pas été vérifiés (les commandes ci-dessous s'y adaptent : `source .venv/bin/activate`).
+
+`python -m venv .venv` crée un dossier `.venv` (dans le dossier du projet) qui contient
+une copie isolée de Python ; `activate` l'utilise pour la fenêtre de commandes en cours ;
+`pip install` y installe alors les bibliothèques de `requirements.txt` sans toucher au
+Python du système. Ce dossier n'est pas publié sur GitHub : chacun le crée chez soi.
 
 ```
 python -m venv .venv
@@ -90,27 +106,17 @@ sont mémorisés d'une ouverture à l'autre.
 ![Écran de préparation](docs/img/gui_01_preparation.png)
 
 À gauche :
-- **Participant** : pseudonyme (jamais de nom réel), case de consentement, dossier où seront créées les sessions.
+- **Participant** : identifiant de la session, case de consentement, dossier où seront créées les sessions.
 - **Protocole** : fichier JSON des étapes. Dès qu'un protocole est choisi, la liste des étapes et la durée totale s'affichent ; la croix `✕` retire le protocole (marqueurs manuels seulement).
 
 À droite, un bloc par capteur :
 - **Activé** : le capteur est utilisé ou non ;
 - **Simulé** : données inventées, notées comme telles dans la session ;
-- les réglages propres au capteur (index de la caméra ; ports et fichier de configuration du radar, avec `↻` pour relancer la recherche des ports ; nom, adresse et UUID du bracelet).
+- les réglages propres au capteur (index de la caméra, avec un bouton **Aperçu** qui ouvre l'image en direct pour vérifier que c'est la bonne ; ports et fichier de configuration du radar, avec `↻` pour relancer la recherche des ports ; nom, adresse et UUID du bracelet).
 
 Un capteur « simulé » masque ses réglages, puisqu'ils ne servent pas :
 
 ![Capteurs simulés](docs/img/gui_04_preparation_simulation.png)
-
-**Pseudonyme invalide.** Un message explique la règle et le bouton « Démarrer la
-session » reste grisé :
-
-![Pseudonyme invalide](docs/img/gui_02_pseudonyme_invalide.png)
-
-**Consentement non coché.** Une confirmation est demandée ; si l'opérateur démarre
-quand même, la session est marquée « consentement non confirmé » :
-
-![Consentement](docs/img/gui_03_consentement.png)
 
 Le bouton **Démarrer la session** vérifie les réglages, crée le dossier de la session
 et passe à l'écran d'acquisition. Une erreur de réglage (protocole invalide, aucun
@@ -187,10 +193,9 @@ Les données sont **inventées** et notées comme telles dans `meta.json`.
 
 ### 5.2 Avant une vraie session
 
-1. Le participant a lu l'information et **donné son consentement** (hors application).
-2. Choisir un identifiant **pseudonymisé** (`P01`, `P02`…). L'application refuse les noms réels.
-3. Brancher le radar et la caméra, allumer le bracelet.
-4. Trouver les ports du radar :
+1. Choisir un identifiant de participant (`P01`, `P02`… : lettres, chiffres, `_` ou `-`).
+2. Brancher le radar et la caméra, allumer le bracelet.
+3. Trouver les ports du radar :
 
 ```
 python collector.py --list-ports
@@ -265,7 +270,7 @@ attendre l'opérateur), `instruction` (consigne affichée), `kind` (`segment`, `
 
 ![Alerte capteur silencieux](docs/img/cli_05_silence.png)
 
-- **Capteur en erreur, protocole ou pseudonyme invalides.** Le message dit quoi corriger. Un protocole ou un pseudonyme invalide arrête le lancement **sans créer de dossier**. Un capteur absent n'arrête pas la session :
+- **Capteur en erreur, protocole ou identifiant invalides.** Le message dit quoi corriger. Un protocole ou un identifiant invalide arrête le lancement **sans créer de dossier**. Un capteur absent n'arrête pas la session :
 
 ![Messages d'erreur](docs/img/cli_06_erreurs.png)
 
@@ -352,7 +357,7 @@ fermé est fermé à la fin de la session, avec un avertissement.
 | Le radar ne répond plus, `Exception` dans `radar_cli.log` | la carte a planté (configuration invalide) : bouton de réinitialisation de la carte, ou la rebrancher |
 | `--protocol : ...` | protocole invalide ; aucun dossier n'est créé : corriger le fichier |
 | « La session ... existe déjà » | deux sessions du même participant dans la même seconde : attendre une seconde |
-| Erreur sur `--subject-id` | lettres, chiffres, `_` ou `-` uniquement, pas de nom réel |
+| Erreur sur `--subject-id` | lettres, chiffres, `_` ou `-` uniquement |
 | Message `!!! <capteur> en erreur` | le capteur est coupé ou mal réglé ; la session continue sans lui ; `q` si indispensable |
 | Le radar renvoie très peu de points | environ 3 points par trame ont été observés avec le profil fourni ; se placer à 1–3 m et bouger ; comparer avec le visualiseur TI |
 | `complete` vaut `false` dans `meta.json` | session interrompue brutalement ; toujours terminer par `q` ou le bouton Arrêter |
@@ -367,5 +372,4 @@ fermé est fermé à la fin de la session, avec un avertissement.
 - **Segment** : intervalle de temps portant une étiquette (début et fin).
 - **Nuage de points** : points 3D détectés par le radar à chaque trame.
 - **IMU** : accéléromètre + gyroscope. **PPG** : mesure optique du pouls.
-- **Pseudonymisation** : remplacer l'identité par un code (`P01`).
 - **Simulé** : données inventées par l'application, signalées comme telles partout.

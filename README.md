@@ -137,3 +137,18 @@ python -m pytest -q
 ports série (Linux et macOS), marqueurs et annulations, priorité des étiquettes,
 grille de fusion, recalage de l'horloge du bracelet, commandes clavier, protocole, radar sur faux port série,
 caméra simulée, annotations, session simulée de bout en bout avec export.
+
+## Pistes d'évolution (notées, non faites)
+
+- **Étiquetage intégré (objectif du projet)** : l'application doit étiqueter elle-même, avec le plus d'outils pertinents, sans dépendre de Label Studio (qui ne lit pas le radar). Idées : relecture d'une session sur une ligne de temps commune (vidéo, radar, bracelet), création et modification de segments et d'événements, décalage des marqueurs posés en retard, marges de transition réglables.
+- **Synchronisation automatique** : calculer le décalage entre capteurs à partir du geste de synchronisation (aujourd'hui seulement noté dans `markers.csv`, sans recalage).
+- Marqueur posé en retard : option « il y a X secondes » et réglage des marges de transition entre étapes.
+- Dossier d'enregistrement : le demander à chaque session au lieu d'une valeur par défaut mémorisée.
+- Pseudonyme et consentement : exigés par l'application (cadre RGPD du premier prototype) mais sans objet pour un projet interne à l'école ; à assouplir.
+- Boutons de confirmation Qt en anglais (Yes/No).
+- Le test `tests/test_gui.py::test_window_runs_offscreen` efface les réglages enregistrés de l'interface.
+- Étiquettes de Label Studio : convertir son export JSON vers `annotations.json` (aujourd'hui à écrire à la main).
+
+## Architecture
+
+![Architecture de Collect_App](docs/img/architecture.png)
