@@ -1,6 +1,6 @@
 # Collect_App – acquisition caméra + radar + bracelet
 
-> Nouveau ici ? Commencez par le [guide d'utilisation](GUIDE_UTILISATION.md).
+> Nouveau ici ? Commencez par le [guide d'utilisation](GUIDE_UTILISATION.md) (avec captures d'écran). Interface graphique : `python -m gui` (voir [gui/README.md](gui/README.md)).
 
 Version retravaillée du premier prototype (`collector.py` + `align_30hz.py`).
 Elle garde ses bonnes idées (Python, un fil par capteur, une horloge commune,
@@ -133,7 +133,7 @@ la dérive demande des sessions de plusieurs minutes.
 python -m pytest -q
 ```
 
-30 tests (+1 ignoré sous Windows) : décodage radar et bracelet, comptage des pertes, radar complet sur faux
+35 tests réussis, 2 ignorés (le test radar sur faux ports série hors Linux/macOS, le test de fenêtre sans PySide6) : décodage radar et bracelet, comptage des pertes, radar complet sur faux
 ports série (Linux et macOS), marqueurs et annulations, priorité des étiquettes,
 grille de fusion, recalage de l'horloge du bracelet, commandes clavier, protocole, radar sur faux port série,
 caméra simulée, annotations, session simulée de bout en bout avec export.
