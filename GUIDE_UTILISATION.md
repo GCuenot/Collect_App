@@ -53,7 +53,8 @@ Branchement du matériel -> Session (interface ou collector.py) -> Export -> Don
 - marqueurs manuels, au clavier ou par boutons ;
 - alertes : capteur en erreur, capteur silencieux, protocole invalide ;
 - export étiqueté par capteur, sortie pour Nordic, sortie pour Label Studio, grille de fusion à 30 Hz ;
-- 35 tests automatiques.
+- relecture d'une session et correction des étiquettes dans l'interface (section 4.4) ;
+- 51 tests automatiques.
 
 > **Important : l'application n'a jamais été testée avec une vraie caméra ni avec le vrai
 > bracelet.** Seul le radar a été essayé sur le matériel réel. La caméra et le bracelet
@@ -98,7 +99,7 @@ python -m gui --demo     # données inventées : pour découvrir l'interface san
 ```
 
 Une seule fenêtre, trois écrans qui se suivent : **préparation**, **acquisition**,
-**bilan**. Les réglages (pseudonyme, ports, fichiers, capteurs activés ou simulés)
+**bilan**, et un quatrième, la **relecture**, qu'on ouvre depuis le bilan ou depuis la préparation. Les réglages (pseudonyme, ports, fichiers, capteurs activés ou simulés)
 sont mémorisés d'une ouverture à l'autre.
 
 ### 4.1 Écran de préparation
@@ -399,7 +400,8 @@ fermé est fermé à la fin de la session, avec un avertissement.
 | Erreur sur `--subject-id` | lettres, chiffres, `_` ou `-` uniquement |
 | Message `!!! <capteur> en erreur` | le capteur est coupé ou mal réglé ; la session continue sans lui ; `q` si indispensable |
 | Le radar renvoie très peu de points | environ 3 points par trame ont été observés avec le profil fourni ; se placer à 1–3 m et bouger ; comparer avec le visualiseur TI |
-| `complete` vaut `false` dans `meta.json` | session interrompue brutalement ; toujours terminer par `q` ou le bouton Arrêter |
+| `complete` vaut `false` dans `meta.json` | session interrompue brutalement (toujours terminer par `q` ou le bouton Arrêter), ou capteur resté bloqué à l'arrêt (message « ne s'est pas arrêté à temps » : ses fichiers peuvent être incomplets) |
+| Bracelet : « connexion au bracelet impossible (3 essais) » | aucune donnée reçue après 3 tentatives : UUID de la caractéristique faux, ou bracelet déjà connecté à un autre appareil (téléphone, nRF Connect) |
 | `camera.mp4` illisible | session interrompue brutalement (la vidéo n'est pas refermée), même remède |
 | `python -m gui` : « No module named PySide6 » | `pip install -r requirements.txt` dans le bon environnement Python (3.11 à 3.13) |
 
