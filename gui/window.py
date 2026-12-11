@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QMessageBox, QStackedWid
 from . import theme
 from .contract import Backend, SessionConfig
 from .pages import LivePage, SetupPage, SummaryPage, _button
+from .review import ReviewPage
 from .widgets import Dot, clock_text, label
 
 VIEW_MS = 50      # vues en direct : 20 images par seconde
@@ -34,13 +35,17 @@ class MainWindow(QMainWindow):
         self.setup = SetupPage(backend)
         self.live = LivePage(backend)
         self.summary = SummaryPage(backend)
-        for page in (self.setup, self.live, self.summary):
+        self.review = ReviewPage()
+        for page in (self.setup, self.live, self.summary, self.review):
             self.stack.addWidget(page)
         root.addWidget(self.stack, 1)
         self.setCentralWidget(central)
 
         self.setup.start_requested.connect(self.start_session)
         self.summary.new_session.connect(self.show_setup)
+        self.setup.review_requested.connect(lambda: self.show_review(None))
+        self.summary.review_requested.connect(self.show_review)
+        self.review.back.connect(self.show_setup)
 
         self.view_timer = QTimer(self, interval=VIEW_MS, timeout=self._tick_views)
         self.state_timer = QTimer(self, interval=STATE_MS, timeout=self._tick_state)
@@ -81,7 +86,8 @@ class MainWindow(QMainWindow):
             w.setVisible(live)
         if not live:
             self.session_label.setText("")
-        self.stack.setCurrentWidget({"setup": self.setup, "live": self.live, "summary": self.summary}[mode])
+        self.stack.setCurrentWidget({"setup": self.setup, "live": self.live, "summary": self.summary,
+                                           "review": self.review}[mode])
 
     # --- enchaînement ---------------------------------------------------------
     def start_session(self, cfg: SessionConfig) -> None:
@@ -120,6 +126,13 @@ class MainWindow(QMainWindow):
     def show_setup(self) -> None:
         self._set_mode("setup")
 
+    def show_review(self, session_dir: str | None) -> None:
+        self._set_mode("review")
+        if session_dir:
+            self.review.open_session(session_dir)
+        else:
+            self.review.choose_session()
+
     # --- rafraîchissement -------------------------------------------------------
     def _tick_views(self) -> None:
         # temps de session extrapolé depuis le dernier état, pour ne pas interroger le backend 20 fois par seconde
@@ -144,4 +157,7 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 return
             self.stop_session()
+        if self.stack.currentWidget() is self.review and not self.review.confirm_leave():
+            event.ignore()
+            return
         event.accept()

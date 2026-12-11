@@ -160,7 +160,12 @@ class BraceletWorker(BaseWorker):
         self._open_outputs()
         asyncio.run(self._ble_main(BleakClient, BleakScanner))
 
-    async def _ble_main(self, BleakClient, BleakScanner) -> None:  # noqa: N803
+    async def _ble_main(self, BleakClient, BleakScanner, max_failures: int = 3) -> None:  # noqa: N803
+        # Sans aucune donnée reçue, des échecs répétés (UUID faux, appareil refusant la connexion...) sont une
+        # erreur de réglage : on la remonte. Après une première réception, on réessaie sans fin (coupure passagère).
+        ever_acquired = False
+        failures = 0
+        last_error = ""
         while not self.stop_event.is_set():
             target = self.address
             if not target:
@@ -187,6 +192,7 @@ class BraceletWorker(BaseWorker):
                     self._event("connecte", f"mtu={mtu}")
                     await client.start_notify(self.notify_uuid, on_notify)
                     self.status = "acquisition"
+                    ever_acquired = True
                     while not self.stop_event.is_set() and not disconnected.is_set():
                         await asyncio.sleep(0.1)
                     if not disconnected.is_set():
@@ -195,7 +201,12 @@ class BraceletWorker(BaseWorker):
                         except Exception:  # noqa: BLE001
                             pass
             except Exception as exc:  # noqa: BLE001
-                self._event("erreur", f"{type(exc).__name__}: {exc}")
+                last_error = f"{type(exc).__name__}: {exc}"
+                self._event("erreur", last_error)
+                failures += 1
+                if not ever_acquired and failures >= max_failures:
+                    raise RuntimeError(f"connexion au bracelet impossible ({failures} essais) : {last_error} "
+                                       "— vérifier l'UUID de la caractéristique et que le bracelet est libre")
             if not self.stop_event.is_set():
                 self.bump("reconnections")
                 self._event("deconnecte", "nouvelle tentative dans 1 s")

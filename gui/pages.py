@@ -226,6 +226,7 @@ class DeviceForm(Card):
 
 class SetupPage(QWidget):
     start_requested = Signal(object)   # SessionConfig
+    review_requested = Signal()
 
     def __init__(self, backend: Backend) -> None:
         super().__init__()
@@ -252,6 +253,10 @@ class SetupPage(QWidget):
         intro.setSpacing(4)
         intro.addWidget(label("Préparer la session", "Title"))
         intro.addWidget(label("Renseignez le participant, choisissez le protocole, vérifiez les capteurs.", "Muted"))
+        review = _button("Relire et étiqueter une session déjà enregistrée…", None,
+                         "Voir vidéo, radar et bracelet sur une ligne de temps et corriger les étiquettes")
+        review.clicked.connect(lambda: self.review_requested.emit())
+        intro.addWidget(review, 0, Qt.AlignLeft)
         left.addLayout(intro)
 
         who = Card("Participant", "Pseudonyme uniquement : aucun nom réel dans les données.")
@@ -563,6 +568,7 @@ class LivePage(QWidget):
 # ============================================================================
 class SummaryPage(QWidget):
     new_session = Signal()
+    review_requested = Signal(str)   # dossier de la session à relire
 
     def __init__(self, backend: Backend) -> None:
         super().__init__()
@@ -594,7 +600,10 @@ class SummaryPage(QWidget):
         self.open_btn = _button("Ouvrir le dossier")
         self.export_btn = _button("Exporter et étiqueter")
         self.new_btn = _button("Nouvelle session", "Primary")
+        self.review_btn = _button("Relire et étiqueter", None, "Ouvre la session sur une ligne de temps")
+        self.review_btn.clicked.connect(lambda: self.summary and self.review_requested.emit(self.summary.session_dir))
         actions.addWidget(self.open_btn)
+        actions.addWidget(self.review_btn)
         actions.addWidget(self.export_btn)
         actions.addStretch(1)
         actions.addWidget(self.new_btn)

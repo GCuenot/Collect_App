@@ -191,17 +191,20 @@ class Session:
 
     def stop(self) -> None:
         print("=== Arrêt : fermeture des fichiers... ===")
+        # fin de session = moment de l'arrêt, pas après la fermeture des fichiers (qui peut prendre des secondes)
+        self.t_end_s = self.clock.now_s()
         self.stop_event.set()
         if self.runner:
             self.runner.join(timeout=2.0)
+        hung = []
         for w in self.workers:
             w.join(timeout=20.0)
             if w.is_alive():
+                hung.append(w.stream)
                 print(f"!!! {w.stream} ne s'est pas arrêté à temps : ses fichiers peuvent être incomplets.")
-        self.t_end_s = self.clock.now_s()
         self.markers.add("session", "session", "end", t_s=self.t_end_s)
         self.markers.close()
-        self.write_meta(final=True)
+        self.write_meta(final=not hung)   # complete = false si un capteur n'a pas pu fermer ses fichiers
         print(self.status())
         print(f"=== Session enregistrée : {self.dir} ===")
 

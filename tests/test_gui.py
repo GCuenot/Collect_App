@@ -132,7 +132,9 @@ def test_window_runs_offscreen(tmp_path, monkeypatch):
     from gui.window import MainWindow
     app = QApplication.instance() or QApplication([])
     app.setStyleSheet(theme.QSS)
-    QSettings("ISEN", "CollectApp").clear()
+    # réglages isolés dans un fichier temporaire : ne jamais toucher à ceux de l'utilisateur
+    from gui import pages
+    monkeypatch.setattr(pages, "SETTINGS", QSettings(str(tmp_path / "reglages.ini"), QSettings.IniFormat))
     w = MainWindow(DemoBackend())
     w.show()
     w.setup.out_dir.setText(str(tmp_path))

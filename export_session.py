@@ -104,6 +104,14 @@ def markers_to_labels(markers: pd.DataFrame, session_end_s: float | None = None
     return segments, events, syncs, warnings
 
 
+def _replaces_markers(path: Path) -> bool:
+    """annotations.json écrit par la relecture : il remplace les étiquettes déduites des marqueurs."""
+    try:
+        return bool(json.loads(path.read_text(encoding="utf-8")).get("replace_markers"))
+    except (OSError, ValueError):
+        return False
+
+
 def load_manual_annotations(path: Path, meta: dict[str, Any], video_t0_s: float | None
                             ) -> tuple[list[dict], list[dict]]:
     """annotations.json, temps exprimés selon "time_ref" :
@@ -244,6 +252,8 @@ def export_session(session_dir: Path, grid_hz: float = 30.0, event_window_s: flo
     if markers is not None:
         segments, events, syncs, warns = markers_to_labels(markers, meta.get("duration_s"))
         summary["warnings"] += warns
+        if _replaces_markers(session_dir / "annotations.json"):
+            segments, events = [], []   # étiquettes relues dans l'application : elles remplacent celles des marqueurs
     man_segments, man_events = load_manual_annotations(session_dir / "annotations.json", meta, video_t0)
     segments += man_segments
     events += man_events

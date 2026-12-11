@@ -63,7 +63,7 @@ Branchement du matériel -> Session (interface ou collector.py) -> Export -> Don
 **Pas encore validé ou absent :**
 - le Bluetooth du bracelet n'a été testé qu'en simulation ; le firmware du bracelet doit encore envoyer le format v1 ;
 - la caméra réelle et sa latence ne sont pas mesurées ;
-- l'étiquetage se fait à partir des marqueurs posés pendant la session ; il n'existe pas encore d'outil intégré pour relire et corriger les étiquettes (voir les pistes d'évolution du README) ;
+- l'écran de relecture (section 4.4) est récent : il n'a été essayé que sur des sessions simulées ;
 - la synchronisation entre capteurs n'est pas automatique : le geste de synchronisation est enregistré mais pas encore exploité pour recaler ;
 - l'interface graphique n'a été vérifiée qu'en simulation et avec des capteurs absents ;
 - les courbes du bracelet affichent des valeurs brutes (pas encore en g ni en °/s) ;
@@ -163,10 +163,11 @@ cours de session demande aussi confirmation).
 
 Il résume la session : identifiant, durée, nombre de marqueurs, une carte par capteur
 (mesures, pertes) et les **points d'attention** (données simulées, capteur en erreur,
-pertes…). Trois actions :
+pertes…). Quatre actions :
 
 - **Ouvrir le dossier** de la session dans l'explorateur ;
 - **Exporter et étiqueter** : produit le dossier `export/` (voir section 7) ; le résultat s'affiche dans la fenêtre, avertissements compris ;
+- **Relire et étiqueter** : ouvre la session dans l'écran de relecture (section 4.4) ;
 - **Nouvelle session** : retour à l'écran de préparation.
 
 ![Bilan après export](docs/img/gui_09_bilan_export.png)
@@ -174,6 +175,44 @@ pertes…). Trois actions :
 Quand un capteur a échoué, le bilan le dit clairement :
 
 ![Bilan avec avertissements](docs/img/gui_12_bilan_avec_avertissements.png)
+
+### 4.4 Écran de relecture : étiqueter et corriger
+
+On y arrive par le bouton **Relire et étiqueter** du bilan, ou par celui de l'écran de préparation
+pour rouvrir une session plus ancienne (le dossier de la session est demandé).
+
+![Écran de relecture](docs/img/gui_13_relecture.png)
+
+L'écran montre, calés sur **la même ligne de temps** : l'image de la vidéo, les points du radar
+(vus de dessus, les 0,3 s qui précèdent le curseur), l'accélération et le PPG du bracelet, et en bas la
+**ligne des étiquettes** : un bloc coloré par segment, un trait rouge par événement. Les mêmes couleurs sont rappelées en fond, derrière les courbes du bracelet. Le trait blanc est le
+curseur : on le fait glisser, on clique sur une courbe, ou on utilise les flèches (±0,1 s, avec Maj ±1 s ; avec Ctrl, saut au début ou à la fin de segment, ou à l'événement, suivant ou précédent) ;
+`Espace` lance ou arrête la lecture, le bouton **×1** change la vitesse (×0,25 à ×2). La molette zoome la
+ligne de temps.
+
+Les étiquettes de départ sont celles des marqueurs de la session (protocole et opérateur). On peut ensuite :
+
+| Action | Comment |
+| --- | --- |
+| Choisir une classe | clic dans la liste **Classes** ou touches `1` à `9` ; **+ Nouvelle classe…** en ajoute une |
+| Créer un segment | `I` au début, déplacer le curseur, `O` à la fin : le segment prend la classe choisie |
+| Déplacer ou redimensionner | faire glisser un bloc ou son bord sur la ligne des étiquettes |
+| Couper un segment en deux | curseur dans le segment, `S` |
+| Changer la classe d'un segment | curseur dans le segment, choisir la classe, `R` |
+| Ajouter un événement | `E` au curseur ; on le déplace ensuite en le faisant glisser (utile pour un marqueur posé en retard) |
+| Supprimer | `Suppr` (segment sous le curseur), `Maj+Suppr` (événement le plus proche) |
+| Annuler, rétablir | `Ctrl+Z`, `Ctrl+Y` |
+| Enregistrer | bouton **Enregistrer** ou `Ctrl+S` |
+
+La carte **Contrôles** signale les problèmes (segments qui se chevauchent, segments de moins de 0,3 s,
+étiquettes en dehors de la session) et donne le temps étiqueté par classe, utile pour équilibrer le jeu de données. Le bouton **Exporter** enregistre puis lance l'export.
+
+**Enregistrement.** Les étiquettes sont écrites dans `annotations.json`, dans le dossier de la session, avec
+`"replace_markers": true` : à l'export, elles **remplacent** celles déduites de `markers.csv` (qui, lui, n'est
+jamais modifié). Si un `annotations.json` existait déjà, il est copié en `annotations.json.bak` avant d'être
+remplacé. Quand des segments se chevauchent, le plus récemment commencé l'emporte. À l'ouverture, les chevauchements
+entre étapes du protocole, segments de l'opérateur et annotations existantes sont résolus selon leur priorité
+habituelle (section 7), pour que l'export donne les mêmes étiquettes qu'avant la relecture.
 
 ## 5. Ligne de commande
 
@@ -336,7 +375,7 @@ segments libres de l'opérateur, annotations manuelles. Un segment libre ouvert 
 fermé est fermé à la fin de la session, avec un avertissement.
 
 **Corriger ou compléter à la main** (par exemple depuis Label Studio) : écrire un fichier
-`annotations.json` dans le dossier de session, puis relancer l'export. Il l'emporte sur les marqueurs :
+`annotations.json` dans le dossier de session (l'écran de relecture, section 4.4, l'écrit pour vous), puis relancer l'export. Il l'emporte sur les marqueurs ; avec `"replace_markers": true`, il les remplace entièrement :
 
 ```json
 {"time_ref": "video",

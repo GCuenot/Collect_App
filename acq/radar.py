@@ -256,7 +256,11 @@ class RadarWorker(BaseWorker):
             cfg.append("sensorStart")
         # serial_for_url accepte aussi bien « COM4 » que « /dev/ttyUSB0 »
         cli = serial.serial_for_url(self.cli_port, self.cli_baud, timeout=0.1)
-        data = serial.serial_for_url(self.data_port, self.data_baud, timeout=0.05)
+        try:
+            data = serial.serial_for_url(self.data_port, self.data_baud, timeout=0.05)
+        except Exception:
+            cli.close()   # sinon le port reste pris jusqu'à la fermeture de l'interface
+            raise
         log = open(self.session_dir / "radar_cli.log", "w", encoding="utf-8")
         try:
             self.status = "configuration"
