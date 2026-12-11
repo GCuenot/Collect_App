@@ -52,7 +52,7 @@ Branchement du matériel -> Session (interface ou collector.py) -> Export -> Don
 - protocole minuté avec instructions et marqueurs automatiques ;
 - marqueurs manuels, au clavier ou par boutons ;
 - alertes : capteur en erreur, capteur silencieux, protocole invalide ;
-- export étiqueté par capteur, sortie pour Nordic, sortie pour Label Studio, grille de fusion à 30 Hz ;
+- export étiqueté par capteur et grille de fusion à 30 Hz ;
 - 35 tests automatiques.
 
 > **Important : l'application n'a jamais été testée avec une vraie caméra ni avec le vrai
@@ -66,8 +66,7 @@ Branchement du matériel -> Session (interface ou collector.py) -> Export -> Don
 - l'étiquetage se fait à partir des marqueurs posés pendant la session ; il n'existe pas encore d'outil intégré pour relire et corriger les étiquettes (voir les pistes d'évolution du README) ;
 - la synchronisation entre capteurs n'est pas automatique : le geste de synchronisation est enregistré mais pas encore exploité pour recaler ;
 - l'interface graphique n'a été vérifiée qu'en simulation et avec des capteurs absents ;
-- les courbes du bracelet affichent des valeurs brutes (pas encore en g ni en °/s) ;
-- le format d'export Nordic est à confirmer avec Nordic Edge AI Lab.
+- les courbes du bracelet affichent des valeurs brutes (pas encore en g ni en °/s).
 
 ## 3. Installation (une seule fois)
 
@@ -320,32 +319,29 @@ L'export écrit dans le sous-dossier `export/` :
 | --- | --- |
 | `labels.json` | segments et événements tirés des marqueurs |
 | `bracelet_labeled.csv`, `radar_frames_labeled.csv`, `camera_frames_labeled.csv` | chaque capteur étiqueté à sa fréquence d'origine |
-| `bracelet_nordic.csv` | une classe par ligne, pour Nordic (format à confirmer) |
-| `labelstudio_bracelet.csv` | signal du bracelet en temps vidéo, pour Label Studio |
 | `aligned_30hz.csv` / `.parquet` | grille de fusion à 30 Hz, avec l'écart en ms entre chaque case et l'échantillon retenu |
 | `export_summary.json` | fréquences mesurées, qualité de l'horloge du bracelet, **avertissements : à lire en premier** |
 
 ![labels.json](docs/img/cli_11_labels.png)
 
 Options : `--grid-hz 0` (pas de grille de fusion), `--event-window 0.5` (demi-fenêtre en
-secondes étiquetée autour d'un événement), `--nordic-exclude sync` (étiquettes retirées de
-l'export Nordic). Exporter deux fois la même session donne les mêmes fichiers.
+secondes étiquetée autour d'un événement). Exporter deux fois la même session donne les mêmes fichiers.
 
 **Priorité des étiquettes** (de la plus faible à la plus forte) : étapes du protocole,
 segments libres de l'opérateur, annotations manuelles. Un segment libre ouvert et jamais
 fermé est fermé à la fin de la session, avec un avertissement.
 
-**Corriger ou compléter à la main** (par exemple depuis Label Studio) : écrire un fichier
+**Corriger ou compléter à la main** : écrire un fichier
 `annotations.json` dans le dossier de session, puis relancer l'export. Il l'emporte sur les marqueurs :
 
 ```json
-{"time_ref": "video",
+{"time_ref": "session",
  "segments": [{"start_s": 12.0, "end_s": 15.5, "movement": "escaliers"}],
  "events":   [{"t_s": 20.1, "label": "desequilibre"}]}
 ```
 
-`time_ref` vaut `video` (temps de Label Studio, compté depuis la première image) ou
-`session` (temps de la session).
+`time_ref` vaut `session` (temps de la session) ou `video` (temps compté depuis la
+première image de la vidéo, pratique quand on relève les instants en regardant `camera.mp4`).
 
 ## 8. Problèmes courants
 

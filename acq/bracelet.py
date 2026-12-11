@@ -7,7 +7,7 @@ Chaque notification reçue est :
 Une notification qu'on ne sait pas décoder est comptée, jamais remplacée par
 des valeurs inventées.
 
-Format « v1 » proposé au binôme Nordic (petit-boutiste) :
+Format « v1 » proposé pour le firmware du bracelet (petit-boutiste) :
   en-tête 10 octets : version (u8 = 1), n échantillons (u8), numéro de paquet (u16),
                       t_dev du 1er échantillon en µs (u32), période d'échantillonnage en µs (u16)
   puis n × 16 octets : ax, ay, az, gx, gy, gz (int16, valeurs brutes du LSM6DSOX),

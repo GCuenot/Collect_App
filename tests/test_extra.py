@@ -270,23 +270,19 @@ def test_end_to_end_simulated_session_files_and_meta(sessions):
     assert sorted(s["simulated_devices"]) == ["bracelet", "camera", "radar"]
     assert any("SIMULÉ" in w for w in s["warnings"])
     for f in ("labels.json", "bracelet_labeled.csv", "radar_frames_labeled.csv", "camera_frames_labeled.csv",
-              "bracelet_nordic.csv", "labelstudio_bracelet.csv", "aligned_30hz.csv", "export_summary.json"):
+              "aligned_30hz.csv", "export_summary.json"):
         assert (d / "export" / f).stat().st_size > 0, f
     assert s["bracelet_rate_hz"] == pytest.approx(30, abs=3)
     assert export_session(d)["files"] == s["files"]  # H09 : deux exports, mêmes fichiers
     assert len(pd.read_csv(d / "export" / "aligned_30hz.csv")) > 80
 
 
-def test_nordic_export_without_sync_in_ms_and_radar_features(sessions):
+def test_export_radar_features_and_no_tool_specific_files(sessions):
     d = sessions["full"]
-    export_session(d)
-    nordic = pd.read_csv(d / "export" / "bracelet_nordic.csv")
-    assert len(nordic) > 0 and "sync" not in set(nordic["label"]) and "marcher" in set(nordic["label"])
-    assert nordic["timestamp_ms"].dtype.kind == "i" and nordic["timestamp_ms"].max() < 10_000
+    s = export_session(d)
     radar = pd.read_csv(d / "export" / "radar_frames_labeled.csv")
     assert {"x_mean", "y_mean", "z_mean", "abs_v_mean"} <= set(radar.columns)
-    export_session(d, nordic_exclude=("sync", "marcher"))  # H12
-    assert "marcher" not in set(pd.read_csv(d / "export" / "bracelet_nordic.csv")["label"])
+    assert not any("nordic" in f or "labelstudio" in f for f in s["files"])
 
 
 def test_export_without_camera_or_radar_and_missing_consent(sessions):

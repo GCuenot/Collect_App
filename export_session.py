@@ -1,11 +1,11 @@
-"""Export d'une session : étiquettes, fichiers par capteur, grille 30 Hz, exports Nordic et Label Studio.
+"""Export d'une session : étiquettes, fichiers par capteur, grille 30 Hz.
 
 Remplace align_30hz.py. Principes :
 - les étiquettes viennent des marqueurs (protocole + opérateur), puis des
-  annotations manuelles (annotations.json, par exemple issues de Label Studio)
+  annotations manuelles (annotations.json)
   qui ont le dernier mot ;
 - chaque capteur est étiqueté à SA fréquence d'origine (on ne rééchantillonne pas
-  l'inertiel du bracelet pour entraîner le modèle Nordic) ;
+  l'inertiel du bracelet destiné à l'entraînement d'un modèle) ;
 - la grille 30 Hz reste disponible pour les essais de fusion multimodale, avec
   une tolérance adaptée à chaque capteur et l'écart temporel conservé.
 
@@ -108,7 +108,7 @@ def load_manual_annotations(path: Path, meta: dict[str, Any], video_t0_s: float 
                             ) -> tuple[list[dict], list[dict]]:
     """annotations.json, temps exprimés selon "time_ref" :
     - "session" (défaut) : secondes depuis le début de session (start_s / end_s, t_s) ;
-    - "video" : secondes depuis la première image de la vidéo (temps de Label Studio) ;
+    - "video" : secondes depuis la première image de la vidéo ;
     - start_ms / end_ms : heure Unix en ms (format du premier prototype).
     Segment : {"start_s", "end_s", "movement"|"label", "event"?, "person_id"?}
     Événement : {"t_s", "label"}
@@ -223,8 +223,7 @@ def merge_on_grid(grid: pd.DataFrame, df: pd.DataFrame, prefix: str, time_col: s
 
 
 # ----------------------------------------------------------------------------
-def export_session(session_dir: Path, grid_hz: float = 30.0, event_window_s: float = 0.5,
-                   nordic_exclude: tuple[str, ...] = ("sync",)) -> dict[str, Any]:
+def export_session(session_dir: Path, grid_hz: float = 30.0, event_window_s: float = 0.5) -> dict[str, Any]:
     meta = load_meta(session_dir)
     out_dir = session_dir / "export"
     out_dir.mkdir(exist_ok=True)
@@ -273,16 +272,6 @@ def export_session(session_dir: Path, grid_hz: float = 30.0, event_window_s: flo
         p = median_period(t_label)
         summary["bracelet_rate_hz"] = None if not p else round(1 / p, 2)
 
-        cols = [c for c in ("ax", "ay", "az", "gx", "gy", "gz") if c in imu]
-        nordic = imu.loc[~imu["movement"].isin(nordic_exclude), cols + ["movement"]].copy()
-        nordic.insert(0, "timestamp_ms", np.round(t_label[nordic.index] * 1000).astype(np.int64))
-        write(nordic.rename(columns={"movement": "label"}), "bracelet_nordic.csv")
-
-        if video_t0 is not None:
-            ls = imu[[c for c in cols + ["ppg_ir"] if c in imu]].copy()
-            ls.insert(0, "time", t_label - video_t0)
-            write(ls[ls["time"] >= 0], "labelstudio_bracelet.csv")
-
     # --- radar : une ligne par trame, avec des descripteurs simples des points
     radar_feat = None
     if radar_frames is not None:
@@ -302,7 +291,7 @@ def export_session(session_dir: Path, grid_hz: float = 30.0, event_window_s: flo
         radar_feat = rf.drop(columns=["movement", "event", "person_id", "raw_offset", "raw_length", "parse_ok"],
                              errors="ignore")
 
-    # --- caméra : étiquette de chaque image (utile pour la pose et Label Studio)
+    # --- caméra : étiquette de chaque image (utile pour l'estimation de pose)
     if cam is not None:
         cam = pd.concat([cam, label_times(cam["t_s"].to_numpy(dtype=float), segments, events,
                                           event_window_s, person)], axis=1)
@@ -352,11 +341,8 @@ def main() -> None:
     p.add_argument("--grid-hz", type=float, default=30.0, help="fréquence de la grille de fusion (0 = aucune)")
     p.add_argument("--event-window", type=float, default=0.5,
                    help="demi-largeur en s de la fenêtre étiquetée autour d'un événement ponctuel")
-    p.add_argument("--nordic-exclude", default="sync",
-                   help="étiquettes exclues de l'export Nordic, séparées par des virgules")
     a = p.parse_args()
-    s = export_session(a.session_dir, a.grid_hz, a.event_window,
-                       tuple(x for x in a.nordic_exclude.split(",") if x))
+    s = export_session(a.session_dir, a.grid_hz, a.event_window)
     print(json.dumps({k: s[k] for k in s if k != "files"}, indent=2, ensure_ascii=False))
     print("Fichiers :", ", ".join(s["files"]))
 

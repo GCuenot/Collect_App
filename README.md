@@ -36,7 +36,7 @@ que voient la caméra, le radar et le bracelet, et quel mouvement est en cours. 
 guident la conception :
 
 - **des données fiables** : une seule horloge, aucune valeur inventée en silence, pertes comptées, flux bruts conservés pour pouvoir redécoder ;
-- **un étiquetage fait dans l'application** : les marqueurs posés pendant l'acquisition donnent les étiquettes ; à terme, on doit pouvoir les relire et les corriger dans l'application, avec les trois capteurs visibles, y compris le radar, qu'un outil généraliste comme Label Studio ne sait pas afficher (voir la [feuille de route](#feuille-de-route)).
+- **un étiquetage fait dans l'application** : les marqueurs posés pendant l'acquisition donnent les étiquettes ; à terme, on doit pouvoir les relire et les corriger dans l'application, avec les trois capteurs visibles, y compris le radar (voir la [feuille de route](#feuille-de-route)).
 
 ## Fonctionnalités
 
@@ -46,7 +46,7 @@ guident la conception :
 | **Protocole** | Étapes minutées décrites en JSON (consigne, durée, type), marqueurs de début et de fin posés automatiquement |
 | **Marqueurs opérateur** | Synchronisation, événements ponctuels, segments libres, notes, annulation (tracée, jamais effacée) |
 | **Interface graphique** | Préparation (participant, protocole, capteurs, aperçu de la caméra), acquisition en direct (courbes, image, nuage de points, protocole, journal), bilan et export |
-| **Export** | Étiquettes appliquées à chaque capteur à sa fréquence d'origine, export pour Nordic Edge AI Lab, export pour Label Studio, grille de fusion à 30 Hz, rapport d'avertissements ; corrections manuelles possibles via `annotations.json` |
+| **Export** | Étiquettes appliquées à chaque capteur à sa fréquence d'origine, grille de fusion à 30 Hz, rapport d'avertissements ; corrections manuelles possibles via `annotations.json` |
 | **Ligne de commande** | Tout est aussi utilisable sans interface (`collector.py`, `export_session.py`) |
 
 ![Écran d'acquisition](docs/img/gui_05_acquisition.png)
@@ -134,8 +134,6 @@ L'export écrit dans `export/` :
 | --- | --- |
 | `labels.json` | segments et événements retenus |
 | `*_labeled.csv` | chaque capteur étiqueté à sa fréquence d'origine |
-| `bracelet_nordic.csv` | inertiel du bracelet, une classe par ligne, pour Nordic Edge AI Lab (format à confirmer) |
-| `labelstudio_bracelet.csv` | signal du bracelet en temps vidéo, pour Label Studio |
 | `aligned_30hz.csv` / `.parquet` | grille de fusion à 30 Hz, avec l'écart en ms entre chaque case et l'échantillon retenu |
 | `export_summary.json` | fréquences mesurées, qualité de l'horloge du bracelet, avertissements |
 
@@ -149,7 +147,7 @@ session, puis l'on relance l'export :
  "events":   [{"t_s": 20.1, "label": "desequilibre"}]}
 ```
 
-`time_ref` vaut `session` (temps de la session) ou `video` (temps compté depuis la première image, comme dans Label Studio).
+`time_ref` vaut `session` (temps de la session) ou `video` (temps compté depuis la première image de la vidéo).
 
 ## Choix techniques
 
@@ -202,7 +200,7 @@ L'ancien format (7 flottants) reste lisible avec `--ble-format legacy7f`.
 Limites connues :
 
 - **bracelet mal réglé** : avec un UUID de caractéristique faux, l'application réessaie la connexion sans fin (état « reconnexion ») sans lever d'erreur ; le détail est dans `bracelet_events.csv` ;
-- **Label Studio** : l'export suppose que la vidéo est lue à sa cadence réelle ; si la webcam capture moins vite que la cadence demandée, le temps vidéo de Label Studio se décale ;
+- **temps vidéo** : `camera.mp4` est écrit à la cadence demandée ; si la webcam capture moins vite, le temps lu dans un lecteur vidéo se décale par rapport à `camera_timestamps.csv`, qui reste la référence ;
 - **arrêt brutal** : une session interrompue sans `q` ni bouton Arrêter garde ses CSV, mais `camera.mp4` est illisible et `complete` vaut `false` ;
 - **durée de session** : `duration_s` inclut le temps de fermeture des fichiers après l'arrêt (quelques dixièmes de seconde à quelques secondes).
 
@@ -226,7 +224,6 @@ le test radar sur pseudo-terminal ne tourne que sous Linux et macOS.
 - **Étiquetage intégré** : relecture d'une session sur une ligne de temps commune (vidéo, radar, bracelet), création et correction des segments et des événements, contrôles de cohérence. Un premier écran est en cours de développement et de test sur une branche séparée.
 - **Synchronisation automatique** : détecter le geste de synchronisation sur chaque capteur et en déduire le décalage entre capteurs (aujourd'hui seulement noté dans `markers.csv`).
 - **Fiabilité** : erreur explicite quand le bracelet ne peut pas se connecter, durée de session mesurée au moment de l'arrêt, réglages de l'interface protégés pendant les tests.
-- **Export Label Studio** : convertir le temps vidéo via le numéro d'image.
 - **Matériel** : validation du bracelet réel, session radar de 30 minutes, mesure de la latence de la caméra.
 
 ## Structure du dépôt

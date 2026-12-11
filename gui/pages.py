@@ -584,7 +584,7 @@ class SummaryPage(QWidget):
         self.notes_box = QVBoxLayout()
         self.notes.body.addLayout(self.notes_box)
         root.addWidget(self.notes)
-        self.export_card = Card("Export", "Étiquettes par capteur, fichiers pour Nordic et Label Studio.")
+        self.export_card = Card("Export", "Étiquettes par capteur et grille de fusion à 30 Hz.")
         self.export_result = label("", "Muted", wrap=True)
         self.export_result.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.export_card.body.addWidget(self.export_result)
